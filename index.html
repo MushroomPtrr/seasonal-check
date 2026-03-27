@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Seasonal Check</title>
+  <script src="https://alcdn.msauth.net/browser/3.27.0/js/msal-browser.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      margin: 0;
+      background: #f3f2f1;
+      color: #323130;
+      min-height: 100vh;
+    }
+
+    header {
+      background: #0078d4;
+      color: #fff;
+      padding: 0 32px;
+      height: 48px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    header h1 {
+      font-size: 1rem;
+      font-weight: 600;
+      margin: 0;
+      letter-spacing: 0.01em;
+    }
+
+    #user-info {
+      font-size: 0.85rem;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    #sign-out-btn {
+      background: rgba(255,255,255,0.15);
+      border: 1px solid rgba(255,255,255,0.4);
+      color: #fff;
+      padding: 4px 12px;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 0.8rem;
+      display: none;
+    }
+
+    #sign-out-btn:hover { background: rgba(255,255,255,0.25); }
+
+    main {
+      max-width: 720px;
+      margin: 40px auto;
+      padding: 0 24px;
+    }
+
+    .card {
+      background: #fff;
+      border-radius: 8px;
+      padding: 32px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+    }
+
+    .card h2 {
+      margin: 0 0 6px;
+      font-size: 1.3rem;
+      font-weight: 600;
+    }
+
+    .card p.subtitle {
+      color: #605e5c;
+      margin: 0 0 28px;
+      font-size: 0.95rem;
+    }
+
+    label {
+      display: block;
+      font-weight: 600;
+      font-size: 0.9rem;
+      margin-bottom: 6px;
+    }
+
+    input[type="url"] {
+      width: 100%;
+      padding: 9px 12px;
+      font-size: 0.95rem;
+      border: 1px solid #8a8886;
+      border-radius: 4px;
+      background: #fff;
+      color: #323130;
+    }
+
+    input[type="url"]:focus {
+      outline: none;
+      border-color: #0078d4;
+      box-shadow: 0 0 0 2px rgba(0,120,212,0.25);
+    }
+
+    #analyze-btn {
+      margin-top: 16px;
+      padding: 9px 24px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      background: #0078d4;
+      color: #fff;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+
+    #analyze-btn:hover:not(:disabled) { background: #106ebe; }
+    #analyze-btn:disabled { background: #c8c6c4; cursor: not-allowed; }
+
+    #status {
+      margin-top: 20px;
+      font-size: 0.9rem;
+      min-height: 24px;
+    }
+
+    #status.running { color: #605e5c; }
+    #status.error   { color: #a4262c; font-weight: 600; }
+
+    .spinner {
+      display: inline-block;
+      width: 14px;
+      height: 14px;
+      border: 2px solid #c8c6c4;
+      border-top-color: #0078d4;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      vertical-align: middle;
+      margin-right: 6px;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    #results {
+      margin-top: 28px;
+      display: none;
+    }
+
+    #results.visible { display: block; }
+
+    .result-section {
+      margin-bottom: 20px;
+    }
+
+    .result-section h3 {
+      font-size: 0.8rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #605e5c;
+      margin: 0 0 8px;
+    }
+
+    .session-link a {
+      color: #0078d4;
+      font-size: 0.95rem;
+      word-break: break-all;
+    }
+
+    .verdict-box {
+      border-radius: 6px;
+      padding: 16px 20px;
+      font-size: 0.95rem;
+    }
+
+    .verdict-box.seasonal {
+      background: #dff6dd;
+      border-left: 4px solid #107c10;
+      color: #0b5a08;
+    }
+
+    .verdict-box.not-seasonal {
+      background: #fff4ce;
+      border-left: 4px solid #c19c00;
+      color: #4d3900;
+    }
+
+    .verdict-box.unknown {
+      background: #f3f2f1;
+      border-left: 4px solid #8a8886;
+      color: #323130;
+    }
+
+    .verdict-title {
+      font-weight: 700;
+      font-size: 1rem;
+      margin-bottom: 4px;
+    }
+
+    .chart-deltas {
+      margin-top: 12px;
+      font-size: 0.85rem;
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .delta-item {
+      background: rgba(0,0,0,0.06);
+      border-radius: 4px;
+      padding: 4px 10px;
+    }
+
+    .delta-up   { color: #107c10; }
+    .delta-down { color: #a4262c; }
+    .delta-flat { color: #605e5c; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Seasonal Check</h1>
+    <div id="user-info">
+      <span id="user-name"></span>
+      <button id="sign-out-btn">Sign out</button>
+    </div>
+  </header>
+
+  <main>
+    <div class="card">
+      <h2>Agora Seasonal Analysis</h2>
+      <p class="subtitle">
+        Paste an Agora chart URL to compare the same time window across the current year and the
+        previous two years, and determine whether the trend is potentially seasonal.
+      </p>
+
+      <label for="agora-link">Agora Chart URL</label>
+      <input
+        type="url"
+        id="agora-link"
+        placeholder="https://agoraweb.binginternal.com/snd/3c6fd2d5-0439-6d40-ac1e-084945ab1dc3"
+        autocomplete="off"
+        spellcheck="false"
+      />
+
+      <button id="analyze-btn" disabled>Analyze</button>
+
+      <div id="status"></div>
+
+      <div id="results">
+        <div class="result-section">
+          <h3>Generated Session</h3>
+          <div id="session-link"></div>
+        </div>
+        <div class="result-section">
+          <h3>Seasonal Analysis</h3>
+          <div id="verdict-box"></div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script type="module" src="app/ui.js"></script>
+</body>
+</html>
